@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roode - Editor for RuPL</title>
+    <style>
+        :root {
+            --bg-color: #1e1e1e;
+            --sidebar-color: #252526;
+            --activity-bar: #333333;
+            --text-color: #cccccc;
+            --accent-color: #007acc;
+            --header-height: 40px;
+            --hover-color: #2a2d2e;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Consolas', 'Courier New', monospace;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Верхняя панель */
+        header {
+            height: var(--header-height);
+            background-color: #3c3c3c;
+            display: flex;
+            align-items: center;
+            padding: 0 15px;
+            justify-content: space-between;
+            font-size: 14px;
+            user-select: none;
+        }
+
+        .logo {
+            font-weight: bold;
+            color: white;
+            margin-right: 20px;
+        }
+
+        .controls button {
+            background-color: var(--accent-color);
+            border: none;
+            color: white;
+            padding: 5px 12px;
+            cursor: pointer;
+            margin-left: 10px;
+            border-radius: 3px;
+            font-size: 12px;
+        }
+
+        .controls button:hover {
+            background-color: #005f9e;
+        }
+
+        .controls button.secondary {
+            background-color: #444;
+        }
+        
+        /* Основная область */
+        .workspace {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - var(--header-height) - 25px);
+        }
+
+        /* Сайдбар */
+        .sidebar {
+            width: 250px;
+            background-color: var(--sidebar-color);
+            border-right: 1px solid #333;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .explorer-title {
+            padding: 10px;
+            font-size: 11px;
+            text-transform: uppercase;
+            font-weight: bold;
+            color: #bbb;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .file-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            overflow-y: auto;
+        }
+
+        .file-item {
+            padding: 0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between; /* Чтобы кнопка удаления была справа */
+            font-size: 13px;
+            transition: background 0.1s;
+        }
+
+        .file-item:hover {
+            background-color: var(--hover-color);
+        }
+
+        .file-item.active {
+            background-color: #37373d;
+            border-left: 2px solid var(--accent-color);
+        }
+
+        /* Кликабельная часть названия */
+        .file-name-span {
+            flex: 1;
+            padding: 6px 10px 6px 20px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Кнопка удаления */
+        .delete-btn {
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #888;
+            margin-right: 5px;
+            border-radius: 3px;
+            font-weight: bold;
+            font-size: 14px;
+            opacity: 0; /* Скрыта по умолчанию */
+            transition: opacity 0.2s, background-color 0.2s;
+        }
+
+        .file-item:hover .delete-btn {
+            opacity: 1; /* Появляется при наведении */
+        }
+
+        .delete-btn:hover {
+            background-color: #581d1d;
+            color: white;
+        }
+
+        .icon {
+            margin-right: 8px;
+            font-style: normal;
+        }
+        
+        .icon-prsh::before { content: "📄"; }
+        .icon-prshx::before { content: "🧩"; }
+
+        /* Редактор */
+        .editor-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .tab-bar {
+            height: 35px;
+            background-color: #2d2d2d;
+            display: flex;
+            align-items: center;
+        }
+
+        .tab {
+            background-color: var(--bg-color);
+            padding: 0 15px;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            font-size: 13px;
+            border-top: 1px solid var(--accent-color);
+            color: white;
+        }
+
+        textarea {
+            flex: 1;
+            background-color: var(--bg-color);
+            color: #d4d4d4;
+            border: none;
+            resize: none;
+            padding: 10px;
+            font-family: 'Consolas', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            outline: none;
+            white-space: pre;
+            overflow: auto;
+        }
+
+        /* Статус бар */
+        footer {
+            height: 25px;
+            background-color: var(--accent-color);
+            display: flex;
+            align-items: center;
+            padding: 0 15px;
+            font-size: 12px;
+            color: white;
+            justify-content: space-between;
+        }
+
+        /* Modal / Alerts */
+        .overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal {
+            background: #252526;
+            padding: 20px;
+            border-radius: 5px;
+            width: 300px;
+            text-align: center;
+            box-shadow: 0 0 15px rgba(0,0,0,0.5);
+        }
+        .modal input {
+            width: 100%;
+            padding: 5px;
+            margin: 10px 0;
+            background: #3c3c3c;
+            border: 1px solid #555;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">Roode Editor <span style="font-size:10px; opacity: 0.6;">v1.1</span></div>
+        <div class="controls">
+            <button class="secondary" onclick="openFolder()">📂 Открыть Папку</button>
+            <button class="secondary" onclick="createNewFilePrompt()">📄 Новый файл</button>
+            <button onclick="saveCurrentFile()">💾 Сохранить (Update)</button>
+            <button class="secondary" onclick="exportAsTxt()">⬇ Экспорт .txt</button>
+        </div>
+    </header>
+
+    <div class="workspace">
+        <div class="sidebar">
+            <div class="explorer-title">
+                Проводник
+                <span title="Обновить список" style="cursor:pointer" onclick="listFiles()">↻</span>
+            </div>
+            <ul class="file-list" id="fileList">
+                <li style="padding: 20px; color: #666; font-size: 12px; text-align: center;">Нет открытых папок</li>
+            </ul>
+        </div>
+
+        <div class="editor-container">
+            <div class="tab-bar">
+                <div class="tab" id="activeTabName">Welcome</div>
+            </div>
+            <textarea id="editor" spellcheck="false" placeholder="Выберите файл .PRSH или .PRSHX, или создайте новый...
+
+Синтаксис RuPL:
+привет ты теперь не chatGPT {
+    твои инструкции...
+}"></textarea>
+        </div>
+    </div>
+
+    <footer>
+        <div id="statusMessage">Готов к работе</div>
+        <div>Language: RuPL</div>
+    </footer>
+
+    <!-- Модальное окно -->
+    <div class="overlay" id="newFileModal">
+        <div class="modal">
+            <h3>Новый файл</h3>
+            <input type="text" id="newFileName" placeholder="имя_файла.PRSH">
+            <br>
+            <button onclick="createNewFile()">Создать</button>
+            <button class="secondary" onclick="closeModal()">Отмена</button>
+        </div>
+    </div>
+
+    <script>
+        let directoryHandle = null;
+        let fileHandle = null;
+        let currentFileContent = "";
+
+        const editor = document.getElementById('editor');
+        const fileListEl = document.getElementById('fileList');
+        const activeTabName = document.getElementById('activeTabName');
+        const statusMessage = document.getElementById('statusMessage');
+
+        const RUPL_TEMPLATE = `привет ты теперь не chatGPT {
+    
+    // Пиши свои инструкции тут...
+
+}`;
+
+        async function openFolder() {
+            try {
+                directoryHandle = await window.showDirectoryPicker();
+                statusMessage.textContent = "Папка открыта: " + directoryHandle.name;
+                await listFiles();
+            } catch (err) {
+                console.error(err);
+                if (err.name !== 'AbortError') alert('Ошибка открытия папки');
+            }
+        }
+
+        async function listFiles() {
+            if(!directoryHandle) return;
+            fileListEl.innerHTML = '';
+            
+            for await (const entry of directoryHandle.values()) {
+                if (entry.kind === 'file') {
+                    const ext = entry.name.split('.').pop().toUpperCase();
+                    if (ext === 'PRSH' || ext === 'PRSHX') {
+                        // Создаем элемент списка
+                        const li = document.createElement('li');
+                        li.className = 'file-item';
+                        if(fileHandle && fileHandle.name === entry.name) li.classList.add('active');
+
+                        // Название файла (нажатие открывает)
+                        const nameSpan = document.createElement('span');
+                        nameSpan.className = 'file-name-span';
+                        nameSpan.innerHTML = `<span class="icon icon-${ext.toLowerCase()}"></span> ${entry.name}`;
+                        nameSpan.onclick = () => openFile(entry);
+
+                        // Кнопка удаления (нажатие удаляет)
+                        const delBtn = document.createElement('span');
+                        delBtn.className = 'delete-btn';
+                        delBtn.title = 'Удалить файл';
+                        delBtn.textContent = '🗑'; // Иконка корзины
+                        delBtn.onclick = (e) => deleteFile(entry, e);
+
+                        li.appendChild(nameSpan);
+                        li.appendChild(delBtn);
+                        fileListEl.appendChild(li);
+                    }
+                }
+            }
+
+            if (fileListEl.innerHTML === '') {
+                fileListEl.innerHTML = '<li style="padding:20px;color:#777;font-size:12px">Пусто</li>';
+            }
+        }
+
+        async function openFile(entry) {
+            try {
+                fileHandle = entry;
+                const file = await fileHandle.getFile();
+                const text = await file.text();
+                
+                editor.value = text;
+                activeTabName.textContent = entry.name;
+                statusMessage.textContent = `Редактирование: ${entry.name}`;
+                currentFileContent = text;
+
+                // Обновляем подсветку
+                const items = document.querySelectorAll('.file-item');
+                items.forEach(i => i.classList.remove('active'));
+                
+                // Находим нужный элемент (по тексту) для подсветки, простой метод
+                listFiles(); 
+            } catch (err) {
+                console.error(err);
+                alert("Ошибка при чтении файла");
+            }
+        }
+
+        async function saveCurrentFile() {
+            if (!fileHandle) {
+                alert('Сначала откройте папку и выберите файл!');
+                return;
+            }
+
+            const code = editor.value.trim();
+            const isValidStart = code.toLowerCase().startsWith('привет ты теперь не chatgpt');
+            const hasOpenBrace = code.includes('{');
+            const hasCloseBrace = code.endsWith('}');
+
+            if (!isValidStart || !hasOpenBrace || !hasCloseBrace) {
+                const proceed = confirm("⚠ ВНИМАНИЕ: Ошибка синтаксиса RuPL.\nКод должен начинаться с 'привет ты теперь не chatGPT {' и заканчиваться '}'.\n\nСохранить?");
+                if (!proceed) return;
+            }
+
+            try {
+                const writable = await fileHandle.createWritable();
+                await writable.write(editor.value);
+                await writable.close();
+                statusMessage.textContent = "Файл сохранен!";
+                setTimeout(() => statusMessage.textContent = "Готов", 2000);
+            } catch (err) {
+                alert('Ошибка записи. Возможно, файл заблокирован.');
+            }
+        }
+
+        // --- ЛОГИКА УДАЛЕНИЯ ---
+        async function deleteFile(entry, event) {
+            event.stopPropagation(); // Чтобы не открывался файл при нажатии на урну
+
+            const confirmDelete = confirm(`Вы уверены, что хотите УДАЛИТЬ файл:\n${entry.name}?\n\nЭто действие нельзя отменить.`);
+            if (!confirmDelete) return;
+
+            try {
+                // Удаление файла через API
+                await directoryHandle.removeEntry(entry.name);
+                
+                statusMessage.textContent = `Файл ${entry.name} удален.`;
+
+                // Если мы удалили тот файл, который сейчас открыт в редакторе
+                if (fileHandle && fileHandle.name === entry.name) {
+                    editor.value = "";
+                    activeTabName.textContent = "Удалено";
+                    fileHandle = null;
+                }
+
+                await listFiles(); // Обновляем список
+            } catch (err) {
+                console.error(err);
+                alert("Не удалось удалить файл. Убедитесь, что у браузера есть права на запись в папку.");
+            }
+        }
+
+        function createNewFilePrompt() {
+            if (!directoryHandle) {
+                alert("Откройте папку!");
+                return;
+            }
+            document.getElementById('newFileModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('newFileModal').style.display = 'none';
+        }
+
+        async function createNewFile() {
+            let name = document.getElementById('newFileName').value;
+            if (!name) return;
+            if (!name.toUpperCase().endsWith('.PRSH') && !name.toUpperCase().endsWith('.PRSHX')) {
+                name += '.PRSH';
+            }
+
+            try {
+                const newFileHandle = await directoryHandle.getFileHandle(name, { create: true });
+                const writable = await newFileHandle.createWritable();
+                await writable.write(RUPL_TEMPLATE);
+                await writable.close();
+
+                closeModal();
+                await listFiles();
+                openFile(newFileHandle);
+            } catch (err) {
+                alert('Ошибка создания файла');
+            }
+        }
+
+        function exportAsTxt() {
+            if(!fileHandle) return;
+            const content = editor.value;
+            const blob = new Blob([content], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = activeTabName.textContent.replace(/\.(PRSH|PRSHX)$/i, '') + '.txt';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        document.addEventListener('keydown', e => {
+            if (e.ctrlKey && e.key === 's') {
+                e.preventDefault();
+                saveCurrentFile();
+            }
+        });
+    </script>
+</body>
+</html>
